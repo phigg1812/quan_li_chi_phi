@@ -5028,6 +5028,8 @@ try{ if(window.Chart) Chart.defaults.font.family=getComputedStyle(document.body)
       frame=requestAnimationFrame(()=>{
         frame=0;
         if(!bar.offsetHeight||viewport.scale!==1) return;
+        // Safari can report a negative page position during the top-edge bounce.
+        if(window.scrollY<0||viewport.pageTop<0||viewport.offsetTop<0) return;
         const inset=parseFloat(getComputedStyle(bar).bottom);
         const target=viewport.offsetTop+viewport.height-inset;
         const offset=Math.round(target-bar.getBoundingClientRect().bottom+dockOffset);
@@ -5038,7 +5040,6 @@ try{ if(window.Chart) Chart.defaults.font.family=getComputedStyle(document.body)
       });
     };
     viewport.addEventListener('resize',alignDock);
-    viewport.addEventListener('scroll',alignDock);
     window.addEventListener('resize',alignDock);
     window.addEventListener('pageshow',alignDock);
     window.addEventListener('scrollend',alignDock);
@@ -5146,10 +5147,10 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
   addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').then(r=>{ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') r.update().catch(()=>{}); }); }).catch(()=>{}); });
 }
 </script>
-<script src="./envelopes.js?v=99"></script>
-<link rel="stylesheet" href="./layout.css?v=99">
-<script src="./layout.js?v=99"></script>
-<script src="./voice-expense.js?v=99"></script>
-<script src="./kpi.js?v=99"></script>
+<script src="./envelopes.js?v=100"></script>
+<link rel="stylesheet" href="./layout.css?v=100">
+<script src="./layout.js?v=100"></script>
+<script src="./voice-expense.js?v=100"></script>
+<script src="./kpi.js?v=100"></script>
 </body>
 </html>

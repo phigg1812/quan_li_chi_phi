@@ -1,6 +1,6 @@
 /* Service worker của Sổ Theo Dõi: trang tải từ mạng trước (luôn có bản mới), có bản lưu đệm khi mất mạng. */
-const CACHE = 'sd-v99';
-const SHELL = ['./', './index.html', './manifest.json', './envelopes.js?v=99', './layout.css?v=99', './layout.js?v=99', './voice-expense.js?v=99', './kpi.js?v=99', './icon-192.png', './icon-512.png'];
+const CACHE = 'sd-v100';
+const SHELL = ['./', './index.html', './manifest.json', './envelopes.js?v=100', './layout.css?v=100', './layout.js?v=100', './voice-expense.js?v=100', './kpi.js?v=100', './icon-192.png', './icon-512.png'];
 const LIBS = /cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|cdn\.sheetjs\.com|www\.gstatic\.com\/firebasejs/;
 
 self.addEventListener('install', e => {
