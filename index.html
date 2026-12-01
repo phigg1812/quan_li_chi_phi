@@ -3593,12 +3593,14 @@ document.getElementById('importJsonInput').addEventListener('change', (e)=>{
 function exportExcel(list, suffix){
   const source = list || STATE.expenses;
   const rows = source.map(e=>({
-    'Tên khoản chi': e.name, 'Số tiền': e.amount, 'Danh mục': catById(e.categoryId).name,
+    'Tên khoản chi': e.name, 'Số tiền': Number(e.amount)||0, 'Danh mục': catById(e.categoryId).name,
     'Ngày tạo': e.createdDate, 'Hạn thanh toán': e.dueDate, 'Ngày thanh toán': paymentDay(e),
     'Trạng thái': e.paid ? 'Đã thanh toán' : (isOverdue(e)?'Quá hạn':'Chưa trả'),
     'Ví': walById(e.walletId).name, 'Phương thức': pmById(e.paymentMethodId).name, 'Ghi chú': e.notes||''
   }));
-  const ws = XLSX.utils.json_to_sheet(rows);
+  const ws = XLSX.utils.json_to_sheet(rows,{header:['Tên khoản chi','Số tiền','Danh mục','Ngày tạo','Hạn thanh toán','Ngày thanh toán','Trạng thái','Ví','Phương thức','Ghi chú']});
+  const total=rows.reduce((sum,row)=>sum+row['Số tiền'],0);
+  XLSX.utils.sheet_add_aoa(ws,[['Tổng cộng',total]],{origin:-1});
   ws['!cols'] = [{wch:26},{wch:14},{wch:16},{wch:12},{wch:14},{wch:16},{wch:16},{wch:14},{wch:16},{wch:24}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Expenses');
@@ -3632,7 +3634,7 @@ async function importExcelFile(file){
     const fresh = []; let skipped = 0;
     for(const row of rows){
       const name = row['Tên khoản chi'] || row['Ten khoan chi'] || row['Name'];
-      if(!name) continue;
+      if(!name || (name==='Tổng cộng'&&!row['Ngày tạo']&&!row['Danh mục']&&!row['Trạng thái'])) continue;
       const cat = findCategoryByName(row['Danh mục']) || STATE.categories[0];
       const wal = findWalletByName(row['Ví']) || STATE.wallets[0];
       const exp = {
@@ -4202,7 +4204,7 @@ body{max-width:100vw;touch-action:manipulation}
 .qs-row .t b{overflow-wrap:anywhere}
 .qs-row>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .qs-footer .qrx-row{margin-top:8px}
-.qs-footer .qrx-btn{min-height:44px}
+.qs-footer .qrx-btn{min-height:44px;border-radius:999px}
 .qs-footer .qs-total{margin-top:0}
 .qb-x{min-width:44px;min-height:44px;flex:none}
 .qb-h{gap:10px}
@@ -4613,12 +4615,16 @@ window.renderSettlementPage=function(){
         +'<strong>'+esc(total)+'</strong></div><ul class="settlement-share-items" aria-label="Các khoản được chia sẻ">'
         +lines.map(line=>'<li><span>'+esc(line.name)+'</span><strong>'+esc(line.amount)+'</strong></li>').join('')+'</ul></div>'
         +'<p id="qsShareStatus" class="settlement-share-status" role="status" hidden></p>'
-        +'<footer class="settlement-share-actions"><button type="button" class="qrx-btn" id="qsCopy">Sao chép</button>'
+        +'<footer class="settlement-share-actions"><button type="button" class="qrx-btn" id="qsExcel">Xuất Excel</button><button type="button" class="qrx-btn" id="qsCopy">Sao chép</button>'
         +(navigator.share?'<button type="button" class="qrx-btn p" id="qsNativeShare">Chia sẻ…</button>':'')+'</footer>');
       sheet.classList.add('settlement-share-sheet');
       const status=sheet.querySelector('#qsShareStatus');
       const announce=message=>{status.hidden=false;status.textContent=message;};
       sheet.querySelector('#qsShareClose').onclick=close;
+      sheet.querySelector('#qsExcel').onclick=()=>{
+        if(!window.XLSX){announce('Chưa tải được công cụ Excel. Vui lòng thử lại.');return;}
+        exportExcel(it,'quyet_toan_'+ym);
+      };
       sheet.querySelector('#qsCopy').onclick=async()=>{
         try{
           await navigator.clipboard.writeText(txt);
@@ -5140,10 +5146,10 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
   addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').then(r=>{ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') r.update().catch(()=>{}); }); }).catch(()=>{}); });
 }
 </script>
-<script src="./envelopes.js?v=97"></script>
-<link rel="stylesheet" href="./layout.css?v=97">
-<script src="./layout.js?v=97"></script>
-<script src="./voice-expense.js?v=97"></script>
-<script src="./kpi.js?v=97"></script>
+<script src="./envelopes.js?v=98"></script>
+<link rel="stylesheet" href="./layout.css?v=98">
+<script src="./layout.js?v=98"></script>
+<script src="./voice-expense.js?v=98"></script>
+<script src="./kpi.js?v=98"></script>
 </body>
 </html>
