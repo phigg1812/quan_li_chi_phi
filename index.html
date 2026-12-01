@@ -4548,9 +4548,23 @@ const tb=document.createElement('button'); tb.type='button'; tb.id='qrxTopBtn'; 
 tb.title='Quét QR thanh toán'; tb.setAttribute('aria-label','Quét QR thanh toán'); tb.innerHTML=ICON; tb.onclick=openScan;
 if(qa) qa.parentNode.insertBefore(tb,document.getElementById('headerSearchBtn')); else document.body.appendChild(tb);
 
-function periodToolbar(id, selected, dates){
-  return '<div class="layout-period"><label for="'+id+'">Kỳ đang xem</label><select class="filter-select" id="'+id+'">'
-    +monthSelectOptions(selected,dates)+'</select></div>';
+function renderPeriodContent(view,id,selected,dates,content,onChange){
+  let picker=view.querySelector('#'+id);
+  const options=monthSelectOptions('',[...dates,selected]);
+  if(!picker){
+    view.innerHTML='<div class="layout-period"><label for="'+id+'">Kỳ đang xem</label><select class="filter-select" id="'+id+'">'+options+'</select></div><div class="layout-period-content"></div>';
+    picker=view.querySelector('#'+id);
+  }else if(picker.dataset.options!==options){
+    picker.innerHTML=options;
+  }
+  picker.dataset.options=options;
+  picker.value=selected;
+  picker.onchange=()=>{
+    const value=picker.value;
+    picker.blur();
+    onChange(value);
+  };
+  view.querySelector('.layout-period-content').innerHTML=content;
 }
 let selectedSettleMonth='';
 let selectedBudgetMonth='';
@@ -4566,22 +4580,20 @@ window.renderSettlementPage=function(){
   const draw=()=>{
     const list=all();
     const sh=document.getElementById('view-settle');
-    sh.innerHTML=periodToolbar('qsMonth',ym,STATE.expenses.map(mOf))
-      +(list.length?'<section class="layout-feature-card layout-settle-summary" aria-label="Tổng quyết toán">'
+    renderPeriodContent(sh,'qsMonth',ym,STATE.expenses.map(mOf),
+      list.length?'<section class="layout-feature-card layout-settle-summary" aria-label="Tổng quyết toán">'
         +'<div class="layout-summary-label">Tổng khoản đang chọn</div><strong class="layout-summary-value" id="qsT"></strong>'
         +'<p id="qsC" class="layout-summary-sub" role="status"></p></section>'
         +'<section class="layout-feature-card layout-settle-list" aria-labelledby="qsListTitle"><header class="qb-h"><h2 id="qsListTitle">Khoản chưa trả</h2></header><div class="qb-body">'
         +list.map(e=>'<label class="qs-row"><input type="checkbox" data-id="'+esc(e.id)+'"'+(off.has(e.id)?'':' checked')+'><span class="t"><b>'+esc(e.name)+'</b><small>Hạn '+esc(formatDateShort(e.dueDate||e.createdDate))+' · '+esc(catById(e.categoryId).name)+'</small></span><span>'+esc(fmt(e.amount))+'</span></label>').join('')
         +'<details class="layout-settle-breakdown"><summary>Tổng theo danh mục</summary><div id="qsCats"></div></details></div></section>'
         +'<footer class="qb-f qs-footer layout-feature-actions"><button class="qrx-btn" id="qsS">Chia sẻ</button><button class="qrx-btn p" id="qsD">Xác nhận quyết toán</button></footer>'
-        :'<section class="layout-feature-card layout-feature-empty"><h2>Không có khoản cần quyết toán</h2><p>Tháng '+esc(label())+' không có khoản nào chưa trả. Bạn có thể chọn tháng khác ở trên.</p></section>');
-    const $=selector=>sh.querySelector(selector); let armed=false;
-    $('#qsMonth').onchange=event=>{
-      ym=selectedSettleMonth=event.target.value;
+        :'<section class="layout-feature-card layout-feature-empty"><h2>Không có khoản cần quyết toán</h2><p>Tháng '+esc(label())+' không có khoản nào chưa trả. Bạn có thể chọn tháng khác ở trên.</p></section>',value=>{
+      ym=selectedSettleMonth=value;
       off.clear();
       draw();
-      $('#qsMonth').focus({preventScroll:true});
-    };
+    });
+    const $=selector=>sh.querySelector(selector); let armed=false;
     if(!list.length) return;
     const refresh=()=>{const it=picked(), by={}; let tot=0; it.forEach(e=>{by[e.categoryId]=(by[e.categoryId]||0)+Number(e.amount||0); tot+=Number(e.amount||0);});
       $('#qsCats').innerHTML=Object.keys(by).sort((a,b)=>by[b]-by[a]).map(k=>'<div class="qs-cat"><span>'+esc(catById(k).name)+'</span><span>'+esc(fmt(by[k]))+'</span></div>').join('');
@@ -4739,19 +4751,16 @@ window.renderSettlementPage=function(){
     const draw=focus=>{
       const rest=STATE.categories.filter(c=>!shown.has(c.id));
       const sh=document.getElementById('view-budget');
-      sh.innerHTML=periodToolbar('qbMonth',ym,STATE.expenses.map(e=>e.createdDate))
-        +blk('total','Tổng cả tháng',sp.total)
+      renderPeriodContent(sh,'qbMonth',ym,STATE.expenses.map(e=>e.createdDate),
+        blk('total','Tổng cả tháng',sp.total)
         +'<section class="layout-feature-card layout-budget-categories"><header class="qb-h"><h2>Theo danh mục</h2></header><div class="qb-body">'
         +STATE.categories.filter(c=>shown.has(c.id)).map(c=>blk(c.id,c.name,sp.by[c.id]||0)).join('')
         +(rest.length?'<label class="layout-category-add">Thêm hạn mức theo danh mục<select id="qbAdd"><option value="">Chọn danh mục</option>'+rest.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></label>':'')
         +'<p class="layout-summary-sub">Tổng ghi nhận tính theo ngày tạo khoản chi.</p></div></section>'
-        +'<footer class="qb-f layout-feature-actions"><button class="qrx-btn p" id="qbS">Lưu hạn mức</button></footer>';
-      const monthSelect=sh.querySelector('#qbMonth');
-      monthSelect.onchange=event=>{
-        selectedBudgetMonth=event.target.value;
+        +'<footer class="qb-f layout-feature-actions"><button class="qrx-btn p" id="qbS">Lưu hạn mức</button></footer>',value=>{
+        selectedBudgetMonth=value;
         window.renderBudgetPage();
-        sh.querySelector('#qbMonth').focus({preventScroll:true});
-      };
+      });
       sh.querySelectorAll('[data-k]').forEach(el=>{ const k=el.dataset.k, inp=el.querySelector('input'); const used=k==='total'?sp.total:(sp.by[k]||0);
         inp.oninput=()=>{ const n=num(inp.value); inp.value=n?n.toLocaleString('vi-VN'):''; if(k==='total') draft.total=n; else draft.cats[k]=n;
           const s=stat(used,n); const i=el.querySelector('.qb-bar i'), st=el.querySelector('.qb-st'); i.style.width=Math.min(100,s.p)+'%'; i.style.background=s.c; st.textContent=s.t; st.style.color=s.c; }; });
@@ -5004,6 +5013,33 @@ try{ if(window.Chart) Chart.defaults.font.family=getComputedStyle(document.body)
     ? '<button class="qtb" data-v="'+t[0]+'"><span class="qtb-icon">'+t[2]+(t[0]==='pending'?'<i class="qbd" id="qrxBadge"></i>':'')+'</span><span>'+t[1]+'</span></button>'
     : '<button class="qrb" id="qrxTabQR" aria-label="Quét QR thanh toán">'+ICON+'</button>').join('');
   shell.appendChild(bar);
+  // Re-anchor after iOS changes the visible viewport, including native pickers.
+  const viewport=window.visualViewport;
+  if(viewport){
+    let dockOffset=0,frame=0;
+    const alignDock=()=>{
+      if(frame) return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        if(!bar.offsetHeight||viewport.scale!==1) return;
+        const inset=parseFloat(getComputedStyle(bar).bottom);
+        const target=viewport.offsetTop+viewport.height-inset;
+        const offset=Math.round(target-bar.getBoundingClientRect().bottom+dockOffset);
+        if(offset!==dockOffset){
+          dockOffset=offset;
+          bar.style.translate='0 '+offset+'px';
+        }
+      });
+    };
+    viewport.addEventListener('resize',alignDock);
+    viewport.addEventListener('scroll',alignDock);
+    window.addEventListener('resize',alignDock);
+    window.addEventListener('pageshow',alignDock);
+    window.addEventListener('scrollend',alignDock);
+    document.addEventListener('change',event=>{
+      if(event.target.matches('.layout-period select')) alignDock();
+    });
+  }
   const place=on=>{const pill=bar.querySelector('.qpill'); if(!on||!on.offsetWidth) return; pill.style.opacity=1; pill.style.width=on.offsetWidth+'px'; pill.style.transform='translateX('+on.offsetLeft+'px)';};
   bar.querySelectorAll('.qtb').forEach(b=>b.onclick=()=>{bar.querySelectorAll('.qtb').forEach(x=>x.classList.toggle('on',x===b)); place(b); switchView(b.dataset.v);});
   bar.querySelector('#qrxTabQR').onclick=openScan;
@@ -5104,10 +5140,10 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
   addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').then(r=>{ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') r.update().catch(()=>{}); }); }).catch(()=>{}); });
 }
 </script>
-<script src="./envelopes.js?v=96"></script>
-<link rel="stylesheet" href="./layout.css?v=96">
-<script src="./layout.js?v=96"></script>
-<script src="./voice-expense.js?v=96"></script>
-<script src="./kpi.js?v=96"></script>
+<script src="./envelopes.js?v=97"></script>
+<link rel="stylesheet" href="./layout.css?v=97">
+<script src="./layout.js?v=97"></script>
+<script src="./voice-expense.js?v=97"></script>
+<script src="./kpi.js?v=97"></script>
 </body>
 </html>
