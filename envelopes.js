@@ -68,14 +68,15 @@ function renderEnvelopeView(){
     };
   }
   const entries = STATE.envelopes;
-  const query = normalizeVietnamese(STATE.ui.envelopeSearch.trim());
+  const keywords = normalizeVietnamese(STATE.ui.envelopeSearch).match(/[\p{L}\p{N}]+/gu) || [];
   const filterCount=selectedEnvelopeScopes.size+Number(envelopeFilter!=='all')+Number(envelopeSort!=='recent');
   const filterBadge=section.querySelector('.envelope-filter-count');
   filterBadge.hidden=!filterCount;
   filterBadge.textContent=filterCount;
   const matching = entries.filter(entry=>{
     if(selectedEnvelopeScopes.size && !selectedEnvelopeScopes.has(entry.scope)) return false;
-    if(!normalizeVietnamese([entry.person,entry.event,entry.notes,entry.method,entry.reciprocal?.event,entry.reciprocal?.notes].join(' ')).includes(query)) return false;
+    const searchText=normalizeVietnamese([entry.person,entry.event,entry.notes,entry.method,entry.reciprocal?.event,entry.reciprocal?.notes].join(' '));
+    if(!keywords.every(keyword=>searchText.includes(keyword))) return false;
     if(envelopeFilter==='all') return true;
     return entry.direction===envelopeFilter ||
       (entry.reciprocal && ['sent','received'].includes(envelopeFilter));
