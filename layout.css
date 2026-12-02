@@ -42,9 +42,10 @@
 .layout-settle-list,.layout-budget-categories{margin-top:12px}
 .layout-settle-breakdown{padding:9px 0}
 .layout-settle-breakdown summary{cursor:pointer;min-height:44px;line-height:44px;color:var(--primary);font-weight:600}
-.layout-budget-row{padding-block:13px}
-.layout-budget-used{font-size:18px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+.layout-budget-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(42%,180px));align-items:center;gap:12px;padding-block:7px}
+.layout-budget-row>b{min-width:0;overflow-wrap:anywhere}
 .layout-budget-summary .qb-edit,.layout-budget-row .qb-edit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px}
+.layout-budget-row .qb-edit{grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;margin-top:0}
 .layout-budget-summary .qb-edit span,.layout-budget-row .qb-edit span{font-size:13px;color:var(--text-secondary)}
 .layout-budget-summary .qb-edit input,.layout-budget-row .qb-edit input,.layout-category-add select{min-height:44px;min-width:0;width:100%;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;font:inherit}
 .layout-budget-summary .qb-edit input,.layout-budget-row .qb-edit input{text-align:right;font-size:16px;font-variant-numeric:tabular-nums}
@@ -515,4 +516,4 @@ body.qrx-sub #menuBtn{min-width:44px;min-height:44px;align-items:center;justify-
 .kpi-delete-list li span{min-width:0;overflow-wrap:anywhere}
 .kpi-delete-list .btn{flex:none;min-height:44px;color:var(--danger)}
 
-:root .qs-footer.layout-feature-actions{border-radius:999px}
+:root :is(.qs-footer,.budget-footer).layout-feature-actions,.budget-footer .qrx-btn{border-radius:999px}
