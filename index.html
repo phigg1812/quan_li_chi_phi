@@ -826,12 +826,6 @@ table.exp-table{width:100%;border-collapse:collapse;font-size:13px;min-width:760
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 8px center;background-size:14px;
 }
-.theme-opts{display:flex;gap:10px;}
-.theme-opt{border:2px solid var(--border);border-radius:12px;padding:4px;cursor:pointer;}
-.theme-opt.active{border-color:var(--primary);}
-.theme-opt .swatch{width:52px;height:36px;border-radius:8px;}
-.theme-opt.light .swatch{background:linear-gradient(135deg,#fff,#F8FAFC);}
-.theme-opt.dark .swatch{background:linear-gradient(135deg,#171E2C,#0F1420);}
 
 .manage-list{display:flex;flex-direction:column;gap:8px;}
 .manage-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);}
@@ -1196,17 +1190,10 @@ h1,h2,h3,h4,.hero-title,.hero-amount,.kpi-value,.panel-title,.topbar-title,.logo
 
           <div class="settings-panel" id="panel-general">
             <h3 data-i18n="settings.general">Chung</h3>
-            <div class="desc" data-i18n="settings.generalDesc">Tiền tệ và giao diện ứng dụng.</div>
+            <div class="desc" data-i18n="settings.generalDesc">Tiền tệ và giờ bắt đầu ngày KPI.</div>
             <div class="settings-row">
               <div><div class="s-label" data-i18n="settings.currency">Tiền tệ</div></div>
               <select id="currencySelect"><option value="VND">VND (đ)</option><option value="USD">USD ($)</option><option value="EUR">EUR (€)</option></select>
-            </div>
-            <div class="settings-row">
-              <div><div class="s-label" data-i18n="settings.theme">Giao diện</div></div>
-              <div class="theme-opts">
-                <div class="theme-opt light active" data-theme-opt="light"><div class="swatch"></div></div>
-                <div class="theme-opt dark" data-theme-opt="dark"><div class="swatch"></div></div>
-              </div>
             </div>
             <div class="settings-row kpi-reset-setting">
               <div><label class="s-label" for="kpiResetTime">Giờ bắt đầu ngày KPI</label><div class="s-sub" id="kpiResetHint">Giờ Việt Nam. Trước giờ này, dấu tick vẫn tính cho ngày trước.</div></div>
@@ -1488,7 +1475,7 @@ const I18N = {
     'dash.recent':'Khoản chi gần đây','dash.viewAll':'Xem tất cả','dash.collapse':'Thu gọn',
     'cal.today':'Hôm nay','cal.month':'Tháng','cal.week':'Tuần',
     'stats.day':'Ngày','stats.week':'Tuần','stats.month':'Tháng','stats.year':'Năm','stats.trend':'Xu hướng chi tiêu','stats.wallet':'Chi theo ví',
-    'settings.general':'Chung','settings.generalDesc':'Tiền tệ và giao diện ứng dụng.',
+    'settings.general':'Chung','settings.generalDesc':'Tiền tệ và giờ bắt đầu ngày KPI.',
     'settings.language':'Ngôn ngữ','settings.languageSub':'Đổi ngôn ngữ hiển thị','settings.currency':'Tiền tệ','settings.theme':'Giao diện',
     'settings.categories':'Danh mục','settings.categoriesDesc':'Quản lý danh mục chi tiêu của bạn.',
     'settings.wallets':'Ví','settings.walletsDesc':'Quản lý các ví / nguồn tiền của bạn.',
@@ -1864,9 +1851,6 @@ function applyTheme(){
   try{ localStorage.setItem('sd-theme',STATE.settings.theme); }catch{}
   const icon = document.getElementById('themeToggleBtn');
   icon.innerHTML = iconSVG(STATE.settings.theme === 'dark' ? 'sun' : 'moon', 18);
-  document.querySelectorAll('.theme-opt').forEach(el=>{
-    el.classList.toggle('active', el.getAttribute('data-theme-opt')===STATE.settings.theme);
-  });
 }
 async function setTheme(mode){
   STATE.settings.theme = mode;
@@ -3515,7 +3499,6 @@ document.getElementById('kpiResetTime').addEventListener('change',async event=>{
   }
 });
 document.getElementById('currencySelect').addEventListener('change', e=>setCurrency(e.target.value));
-document.querySelectorAll('.theme-opt').forEach(opt=>opt.addEventListener('click', ()=>setTheme(opt.dataset.themeOpt)));
 </script>
 <script>
 /* ============================================================
@@ -4550,11 +4533,14 @@ const tb=document.createElement('button'); tb.type='button'; tb.id='qrxTopBtn'; 
 tb.title='Quét QR thanh toán'; tb.setAttribute('aria-label','Quét QR thanh toán'); tb.innerHTML=ICON; tb.onclick=openScan;
 if(qa) qa.parentNode.insertBefore(tb,document.getElementById('headerSearchBtn')); else document.body.appendChild(tb);
 
+function monthControlHTML(select){
+  return `<label class="expense-month-control"><span aria-hidden="true">${iconSVG('calendar',17)}</span>${select}<span aria-hidden="true">${iconSVG('chevron-down',15)}</span></label>`;
+}
 function renderPeriodContent(view,id,selected,dates,content,onChange){
   let picker=view.querySelector('#'+id);
   const options=monthSelectOptions('',[...dates,selected]);
   if(!picker){
-    view.innerHTML='<div class="layout-period"><label for="'+id+'">Kỳ đang xem</label><select class="filter-select" id="'+id+'">'+options+'</select></div><div class="layout-period-content"></div>';
+    view.innerHTML='<div class="layout-period">'+monthControlHTML('<select aria-label="Kỳ đang xem" id="'+id+'">'+options+'</select>')+'</div><div class="layout-period-content"></div>';
     picker=view.querySelector('#'+id);
   }else if(picker.dataset.options!==options){
     picker.innerHTML=options;
@@ -4971,10 +4957,10 @@ window.renderSettlementPage=function(){
 /* Lọc theo tháng trong danh sách + bấm biểu đồ danh mục để xem khoản chi */
 window.qrxMonthHTML=status=>{
   const m=STATE.ui.filters.month||'';
-  return `<label class="expense-month-control"><span data-icon="calendar" aria-hidden="true">${iconSVG('calendar',17)}</span><select class="layout-month" aria-label="Chọn tháng" data-list="${status}">
+  return monthControlHTML(`<select class="layout-month" aria-label="Chọn tháng" data-list="${status}">
     <option value="">Tất cả tháng</option>
     ${monthSelectOptions(m,STATE.expenses.map(e=>e.createdDate))}
-  </select><span aria-hidden="true">${iconSVG('chevron-down',15)}</span></label>`;
+  </select>`);
 };
 document.addEventListener('change',event=>{
   const picker=event.target;
@@ -5029,7 +5015,8 @@ try{ if(window.Chart) Chart.defaults.font.family=getComputedStyle(document.body)
         frame=0;
         if(!bar.offsetHeight||viewport.scale!==1) return;
         // Safari can report a negative page position during the top-edge bounce.
-        if(window.scrollY<0||viewport.pageTop<0||viewport.offsetTop<0) return;
+        const maxScroll=document.documentElement.scrollHeight-document.documentElement.clientHeight;
+        if(window.scrollY<0||window.scrollY>maxScroll+1||viewport.pageTop<0||viewport.offsetTop<0) return;
         const inset=parseFloat(getComputedStyle(bar).bottom);
         const target=viewport.offsetTop+viewport.height-inset;
         const offset=Math.round(target-bar.getBoundingClientRect().bottom+dockOffset);
@@ -5042,7 +5029,6 @@ try{ if(window.Chart) Chart.defaults.font.family=getComputedStyle(document.body)
     viewport.addEventListener('resize',alignDock);
     window.addEventListener('resize',alignDock);
     window.addEventListener('pageshow',alignDock);
-    window.addEventListener('scrollend',alignDock);
     document.addEventListener('change',event=>{
       if(event.target.matches('.layout-period select')) alignDock();
     });
@@ -5147,10 +5133,10 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
   addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').then(r=>{ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') r.update().catch(()=>{}); }); }).catch(()=>{}); });
 }
 </script>
-<script src="./envelopes.js?v=100"></script>
-<link rel="stylesheet" href="./layout.css?v=100">
-<script src="./layout.js?v=100"></script>
-<script src="./voice-expense.js?v=100"></script>
-<script src="./kpi.js?v=100"></script>
+<script src="./envelopes.js?v=101"></script>
+<link rel="stylesheet" href="./layout.css?v=101">
+<script src="./layout.js?v=101"></script>
+<script src="./voice-expense.js?v=101"></script>
+<script src="./kpi.js?v=101"></script>
 </body>
 </html>

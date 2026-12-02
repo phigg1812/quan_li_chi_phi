@@ -6,7 +6,6 @@
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
       (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
-    const iosStandalone = ios && (navigator.standalone || matchMedia('(display-mode: standalone)').matches);
     const dialog = document.createElement('dialog');
     dialog.className = 'envelope-dialog voice-expense-sheet';
     dialog.setAttribute('aria-labelledby', 'voiceExpenseTitle');
@@ -16,7 +15,7 @@
       <p class="voice-status" role="status"></p>
       <label>Nội dung khoản chi<textarea rows="2" placeholder="Ví dụ đổ xăng 1tr thẻ tín dụng"></textarea></label>
       <footer><button class="btn" type="button" data-cancel>Hủy</button>
-        <button class="btn" type="button" data-retry hidden>Thử mic web</button>
+        <button class="btn" type="button" data-retry hidden>Thử lại mic</button>
         <button class="btn btn-primary" type="submit">Xong</button></footer>
     </form>`;
     const form = dialog.querySelector('form');
@@ -28,12 +27,12 @@
     let recognition = null;
     let stopTimer;
     const isOpen = () => dialog.open && !dialog.classList.contains('sheet-closing');
-    const keyboardHint = 'Bạn có thể bấm mic trên bàn phím hoặc nhập nội dung.';
+    const retryHint = 'Bạn có thể thử lại hoặc nhập nội dung vào ô bên dưới.';
     const finish = () => {
       if(!isOpen()) return;
       const value = transcript.value.trim();
       if(!value){
-        status.textContent = 'Chưa có nội dung. '+keyboardHint;
+        status.textContent = 'Chưa có nội dung. '+retryHint;
         transcript.focus();
         return;
       }
@@ -56,14 +55,14 @@
         recognition = session;
         session.lang = 'vi-VN';
         session.interimResults = true;
-        session.continuous = false;
+        session.continuous = ios;
         transcript.readOnly = true;
         retry.hidden = true;
         status.textContent = 'Đang mở mic…';
         session.onstart = () => {
           if(!isOpen()) return;
           voiceDate = todayISO();
-          status.textContent = 'Đang nghe…';
+          status.textContent = ios ? 'Đang nghe… Bấm Xong sau khi nói.' : 'Đang nghe…';
           dialog.classList.add('listening');
         };
         session.onresult = event => {
@@ -84,7 +83,7 @@
             'network':'Dịch vụ nhận giọng nói gặp lỗi kết nối.'
           };
           const message = messages[event.error] || 'Chưa nhận rõ giọng nói.';
-          status.textContent = transcript.value.trim() ? message+' Bạn có thể sửa nội dung đã nhận rồi bấm Xong.' : message+' '+keyboardHint;
+          status.textContent = transcript.value.trim() ? message+' Bạn có thể sửa nội dung đã nhận rồi bấm Xong.' : message+' '+retryHint;
           retry.hidden = false;
         };
         session.onend = () => {
@@ -92,14 +91,14 @@
           if(!isOpen()) return;
           if(receivedText && transcript.value.trim()) finish();
           else{
-            status.textContent = 'Phiên nghe đã kết thúc mà chưa nhận được lời nói. '+keyboardHint;
+            status.textContent = 'Phiên nghe đã kết thúc mà chưa nhận được lời nói. '+retryHint;
             retry.hidden = false;
           }
         };
         session.start();
       }catch{
         if(session) release(session);
-        status.textContent = 'Chưa bật được mic web. '+keyboardHint;
+        status.textContent = 'Chưa bật được mic web. '+retryHint;
         retry.hidden = false;
       }
     }
@@ -129,12 +128,12 @@
       }
       dialog.remove();
     }, {once:true});
-    if(iosStandalone || !Recognition) transcript.autofocus = true;
+    if(!Recognition) transcript.autofocus = true;
     else dialog.querySelector('h2').autofocus = true;
     document.body.append(dialog);
     dialog.showModal();
-    if(iosStandalone || !Recognition){
-      status.textContent = keyboardHint;
+    if(!Recognition){
+      status.textContent = 'Trình duyệt chưa hỗ trợ nhận giọng nói trực tiếp. Bạn vẫn có thể nhập nội dung bên dưới.';
       retry.hidden = !Recognition;
       transcript.focus();
     }else start();
