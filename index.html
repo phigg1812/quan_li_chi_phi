@@ -1153,8 +1153,8 @@ h1,h2,h3,h4,.hero-title,.hero-amount,.kpi-value,.panel-title,.topbar-title,.logo
               <div id="statsCategoryLegend" class="stats-category-legend" role="group" aria-label="Danh mục chi tiêu"></div>
             </div>
             <div class="panel">
-              <div class="panel-header"><div class="panel-title" data-i18n="stats.wallet">Chi theo ví</div></div>
-              <div class="chart-wrap"><canvas id="chartStatsWallet"></canvas></div>
+              <div class="panel-header"><div class="panel-title" data-i18n="stats.paymentMethod">Chi theo phương thức thanh toán</div></div>
+              <div class="chart-wrap"><canvas id="chartStatsPaymentMethod"></canvas></div>
             </div>
             <div class="panel">
               <div class="panel-header"><div class="panel-title" data-i18n="chart.status">Đã thanh toán / Chưa trả</div></div>
@@ -1474,7 +1474,7 @@ const I18N = {
     'chart.status':'Đã thanh toán / Chưa trả','chart.category':'Chi theo danh mục','chart.monthly':'Chi theo tháng',
     'dash.recent':'Khoản chi gần đây','dash.viewAll':'Xem tất cả','dash.collapse':'Thu gọn',
     'cal.today':'Hôm nay','cal.month':'Tháng','cal.week':'Tuần',
-    'stats.day':'Ngày','stats.week':'Tuần','stats.month':'Tháng','stats.year':'Năm','stats.trend':'Xu hướng chi tiêu','stats.wallet':'Chi theo ví',
+    'stats.day':'Ngày','stats.week':'Tuần','stats.month':'Tháng','stats.year':'Năm','stats.trend':'Xu hướng chi tiêu','stats.paymentMethod':'Chi theo phương thức thanh toán',
     'settings.general':'Chung','settings.generalDesc':'Tiền tệ và giờ bắt đầu ngày KPI.',
     'settings.language':'Ngôn ngữ','settings.languageSub':'Đổi ngôn ngữ hiển thị','settings.currency':'Tiền tệ','settings.theme':'Giao diện',
     'settings.categories':'Danh mục','settings.categoriesDesc':'Quản lý danh mục chi tiêu của bạn.',
@@ -1765,6 +1765,10 @@ function walById(id){ return STATE.wallets.find(w=>w.id===id) || {name:'—',ico
 const CREDIT_CARD_METHOD={id:'pm_credit_card',name:'Thẻ tín dụng'};
 function isCreditCardMethod(method){
   return /the tin dung|credit card|^credit$/.test(normalizeVietnamese(method.name));
+}
+function expensePaymentMethodName(expense){
+  const name=pmById(expense.paymentMethodId).name;
+  return name==='—'?'Chưa rõ phương thức':name;
 }
 function pmById(id){
   return STATE.paymentMethods.find(p=>p.id===id) || (id===CREDIT_CARD_METHOD.id ? CREDIT_CARD_METHOD : {name:'—'});
@@ -2137,13 +2141,6 @@ function daysUntilDue(exp){
   const d1 = parseISO(exp.dueDate);
   return Math.round((d1-d0)/86400000);
 }
-function dueSoonTagHTML(exp){
-  if(exp.paid) return '';
-  const days = daysUntilDue(exp);
-  if(days===null || days<0 || days>3) return '';
-  const label = days===0 ? t('dueSoon.today') : days===1 ? t('dueSoon.oneDay') : t('dueSoon.days').replace('{n}', days);
-  return `<span class="due-soon-tag">${iconSVG('alert-triangle',10)}${label}</span>`;
-}
 function statusBadgeHTML(exp){
   const s = expStatus(exp);
   const map = { pending:{cls:'pending',icon:'clock',label:t('status.pendingShort')}, paid:{cls:'paid',icon:'check',label:t('status.paidShort')}, overdue:{cls:'overdue',icon:'alert-triangle',label:t('kpi.overdue')} };
@@ -2152,13 +2149,11 @@ function statusBadgeHTML(exp){
 }
 function expensePaymentButton(exp){
   const label=exp.paid?'Đánh dấu chưa trả':'Đánh dấu đã trả';
-  return `<button type="button" class="exp-check exp-pay-action ${exp.paid?'checked':''}" data-action="toggle-paid" data-id="${escapeHTML(exp.id)}" aria-label="${label}: ${escapeHTML(exp.name)}">${label}</button>`;
+  return `<button type="button" class="exp-check exp-pay-action ${exp.paid?'checked':''}" data-action="toggle-paid" data-id="${escapeHTML(exp.id)}" aria-label="${label}: ${escapeHTML(exp.name)}">${exp.paid?label:'Đã trả'}</button>`;
 }
 function expenseCardHTML(exp){
   const cat = catById(exp.categoryId);
-  const wal = walById(exp.walletId);
-  const payment = pmById(exp.paymentMethodId);
-  const dueTag=dueSoonTagHTML(exp);
+  const payment = expensePaymentMethodName(exp);
   return `<div class="expense-card ${exp.paid?'paid':''}" data-id="${exp.id}">
     <div class="row-top">
       <div class="cat-pill">
@@ -2175,8 +2170,7 @@ function expenseCardHTML(exp){
       <div class="exp-meta-line">${statusBadgeHTML(exp)}
         <span class="dot-sep" aria-hidden="true"></span><span>Ngày ghi ${formatDateShort(exp.createdDate)}</span>
       </div>
-      ${exp.dueDate&&!exp.paid?`<div class="exp-meta-line">${dueTag}${dueTag?'<span class="dot-sep" aria-hidden="true"></span>':''}<span>Hạn ${formatDateShort(exp.dueDate)}</span></div>`:''}
-      <div class="exp-meta-line exp-meta-details"><span>${wal.icon} ${escapeHTML(wal.name)}</span><span class="dot-sep" aria-hidden="true"></span><span>${iconSVG('banknote',12)} ${escapeHTML(payment.name)}</span></div>
+      <div class="exp-meta-line"><span>${escapeHTML(payment)}</span></div>
     </div>
     <div class="exp-actions">
       <button class="btn btn-sm" data-action="edit" data-id="${exp.id}">${iconSVG('edit',13)} ${t('action.edit')}</button>
@@ -3180,12 +3174,16 @@ function renderStats(){
     legend.append(button);
   }
 
-  const byWal = {}; inRange.forEach(e=>{ byWal[e.walletId]=(byWal[e.walletId]||0)+Number(e.amount||0); });
-  const walEntries = Object.entries(byWal).sort((a,b)=>b[1]-a[1]);
-  destroyChart('statsWallet');
-  chartInstances.statsWallet = new Chart(document.getElementById('chartStatsWallet'), {
+  const byMethod = new Map();
+  for(const expense of inRange){
+    const method=expensePaymentMethodName(expense);
+    byMethod.set(method,(byMethod.get(method)||0)+(Number(expense.amount)||0));
+  }
+  const methodEntries = [...byMethod].sort((a,b)=>b[1]-a[1]);
+  destroyChart('statsPaymentMethod');
+  chartInstances.statsPaymentMethod = new Chart(document.getElementById('chartStatsPaymentMethod'), {
     type:'bar',
-    data:{ labels:walEntries.map(([id])=>walById(id).name), datasets:[{ data:walEntries.map(([,v])=>v), backgroundColor:c.primary, borderRadius:6, maxBarThickness:30 }] },
+    data:{ labels:methodEntries.map(([name])=>name), datasets:[{ data:methodEntries.map(([,amount])=>amount), backgroundColor:c.primary, borderRadius:6, maxBarThickness:30 }] },
     options:{ plugins:{legend:{display:false}}, scales:{ x:{ticks:{color:c.text,font:{size:10}},grid:{display:false}}, y:{ticks:{color:c.text,font:{size:10}},grid:{color:c.border}} }, maintainAspectRatio:false }
   });
 
@@ -5133,10 +5131,10 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
   addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').then(r=>{ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') r.update().catch(()=>{}); }); }).catch(()=>{}); });
 }
 </script>
-<script src="./envelopes.js?v=101"></script>
-<link rel="stylesheet" href="./layout.css?v=101">
-<script src="./layout.js?v=101"></script>
-<script src="./voice-expense.js?v=101"></script>
-<script src="./kpi.js?v=101"></script>
+<script src="./envelopes.js?v=102"></script>
+<link rel="stylesheet" href="./layout.css?v=102">
+<script src="./layout.js?v=102"></script>
+<script src="./voice-expense.js?v=102"></script>
+<script src="./kpi.js?v=102"></script>
 </body>
 </html>
