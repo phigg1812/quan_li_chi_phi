@@ -135,7 +135,7 @@
     }
     const metrics=stats(), {done,total}=count(date);
     const detail=selected&&selected<=date?active(selected):[];
-    const taskNumbers=new Map([...state.tasks].sort(compareTasks).map((task,index)=>[task.id,index+1]));
+    const taskNumbers=new Map(active(date).map((task,index)=>[task.id,index+1]));
     const completionOrder=state.ticks[date];
     const orderedTasks=active(date).sort((a,b)=>Number(isDone(date,a.id))-Number(isDone(date,b.id)) ||
       (completionOrder?.get(a.id)||0)-(completionOrder?.get(b.id)||0));
@@ -155,7 +155,7 @@
         <ol class="kpi-task-list" role="list">${orderedTasks.map(task=>{
           const complete=isDone(date,task.id);
           const label=complete?'Đã xong':'Chưa xong';
-          return `<li class="kpi-task"><small class="kpi-task-number">${taskNumbers.get(task.id)}.</small><span>${escapeHTML(taskName(task,date))}</span><button type="button" class="exp-check exp-pay-action ${complete?'checked':''}" data-task="${task.id}" aria-pressed="${complete}" aria-label="${complete?'Bỏ đánh dấu hoàn thành':'Đánh dấu xong'}: ${escapeHTML(taskName(task,date))}">${complete?iconSVG('check',13):''}${label}</button></li>`;
+          return `<li class="kpi-task"><small class="kpi-task-number">${taskNumbers.get(task.id)}.</small><button type="button" class="kpi-task-name" data-kpi-edit="${escapeHTML(task.id)}" aria-label="Sửa hạng mục: ${escapeHTML(taskName(task,date))}">${escapeHTML(taskName(task,date))}</button><button type="button" class="exp-check exp-pay-action ${complete?'checked':''}" data-task="${task.id}" aria-pressed="${complete}" aria-label="${complete?'Bỏ đánh dấu hoàn thành':'Đánh dấu xong'}: ${escapeHTML(taskName(task,date))}">${complete?iconSVG('check',13):''}${label}</button></li>`;
         }).join('')||'<li>Chưa có hạng mục. Bấm Thêm để bắt đầu.</li>'}</ol>
       </section>
       <section class="panel"><div class="kpi-month"><button class="btn" data-kpi-month="-1" aria-label="Tháng trước">‹</button><h2>Tháng ${month.getMonth()+1}/${month.getFullYear()}</h2><button class="btn" data-kpi-month="1" aria-label="Tháng sau">›</button></div>
@@ -165,8 +165,10 @@
       <section class="kpi-review"><h2>Nhìn lại</h2>${review(metrics)}</section>
     </div>`;
   }
-  function openEditor(deleting=false){
+  function openEditor(deleting=false,id){
     const date=today();
+    const editing=id&&active(date).find(task=>task.id===id);
+    if(id&&!editing) return;
     const dialog=document.createElement('dialog');
     dialog.className='envelope-dialog kpi-editor';
     dialog.setAttribute('aria-labelledby','kpiEditorTitle');
@@ -176,7 +178,7 @@
         const name=escapeHTML(taskName(task,date));
         return `<li><span>${name}</span><button class="btn danger" type="button" data-archive="${task.id}" aria-label="Xóa hạng mục: ${name}">Xóa</button></li>`;
       }).join('')}</ul>`:
-      '<form><h2 id="kpiEditorTitle">Thêm hạng mục hằng ngày</h2><label>Tên hạng mục<input required autocomplete="off" maxlength="80" name="taskTitle"></label><footer><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary">Thêm</button></footer></form>';
+      `<form><h2 id="kpiEditorTitle">${editing?'Sửa hạng mục':'Thêm hạng mục hằng ngày'}</h2><label>Tên hạng mục<input required autocomplete="off" maxlength="80" name="taskTitle"></label><footer><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary">${editing?'Lưu':'Thêm'}</button></footer></form>`;
     const dismiss=bindNativeSheetDismiss(dialog);
     if(!deleting) dialog.querySelector('[data-close]').onclick=dismiss;
     dialog.querySelectorAll('[data-archive]').forEach(button=>button.onclick=()=>{
@@ -186,11 +188,18 @@
       if(changeTask(task,{end:removalDay(task,day)})) dismiss();
     });
     const form=dialog.querySelector('form');
+    if(editing) form.elements.taskTitle.value=taskName(editing,date);
     if(form) form.onsubmit=event=>{
       event.preventDefault();
       const name=form.elements.taskTitle.value.trim();
       if(!name) return;
-      changeTask({id:uid('kpi'),name,start:today(),createdAt:Date.now()});
+      const day=today();
+      if(editing){
+        const task=active(day).find(item=>item.id===id);
+        if(!task||!changeTask(task,{names:{...task.names,[day]:name}})) return;
+      }else{
+        changeTask({id:uid('kpi'),name,start:day,createdAt:Date.now()});
+      }
       dialog.close();
     };
     const viewport=window.visualViewport;
@@ -244,6 +253,7 @@
     const button=event.target.closest('button');
     if(!button) return;
     if(button.dataset.task) return toggleTask(button.dataset.task);
+    if(button.dataset.kpiEdit) return openEditor(false,button.dataset.kpiEdit);
     if(button.hasAttribute('data-kpi-add')) return openEditor();
     if(button.hasAttribute('data-kpi-delete')) return openEditor(true);
     if(button.dataset.day) selected=button.dataset.day;
@@ -251,6 +261,7 @@
     render();
   };
   window.renderKpiPage=render;
+  window.editKpiTask=id=>openEditor(false,id);
   const refreshDay=()=>{if(STATE.ui.currentView==='kpi'&&renderedDay!==today()) render();};
   function checkDayAtMinute(){
     refreshDay();

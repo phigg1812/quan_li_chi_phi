@@ -341,7 +341,7 @@ body.qrx-sub #menuBtn{min-width:44px;min-height:44px;align-items:center;justify-
 .kpi-section-head h2,.kpi-month h2{margin:0}
 .kpi-page button{min-height:44px}
 .kpi-task{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:4px 0;border-top:1px solid var(--border)}
-.kpi-task>span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.kpi-task-name{flex:1;min-width:0;min-height:44px;overflow-wrap:anywhere;font:inherit;font-size:14px;text-align:start;color:var(--text);border:0;background:none;padding:0;cursor:pointer}
 .kpi-task-list{list-style:none;padding:0;margin:0}
 .kpi-task-number{flex:0 0 20px;color:var(--text-secondary);font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
 .kpi-task .exp-pay-action{flex:none;gap:4px}
