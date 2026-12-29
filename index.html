@@ -1175,10 +1175,10 @@ h1,h2,h3,h4,.hero-title,.hero-amount,.kpi-value,.panel-title,.topbar-title,.logo
       <section class="view" id="view-budget"></section>
       <section class="view" id="view-settle"></section>
       <section class="view" id="view-paid-search">
-        <label class="search-box" for="paidExpenseSearch" style="display:flex;margin-bottom:12px">
+        <label class="search-box paid-search-box" for="paidExpenseSearch">
           <span data-icon="search" aria-hidden="true"></span>
           <input type="search" id="paidExpenseSearch" aria-label="Tìm khoản đã trả"
-            placeholder="Tên khoản chi, danh mục hoặc ghi chú" autocomplete="off" style="min-width:0">
+            placeholder="Tên, danh mục hoặc ghi chú" autocomplete="off" enterkeyhint="search">
         </label>
         <div id="paidExpenseResults"></div>
       </section>
@@ -1914,7 +1914,7 @@ function switchView(name,{keepSearchOpen=false,slideFrom}={}){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById('view-'+name).classList.add('active');
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.getAttribute('data-view')===name));
-  const titles={'paid-search':'Tìm khoản đã trả',kpi:'Theo dõi KPI',envelopes:'Sổ phong bì',settle:'Quyết toán',budget:'Hạn mức',menu:'Menu'};
+  const titles={'paid-search':'Khoản đã trả',kpi:'Theo dõi KPI',envelopes:'Sổ phong bì',settle:'Quyết toán',budget:'Hạn mức',menu:'Menu'};
   document.getElementById('topbarTitle').textContent = titles[name] || t(VIEW_TITLE_KEYS[name]||'nav.dashboard');
   const menuBrand=document.querySelector('.topbar-menu-brand');
   menuBrand.hidden=name!=='menu';
@@ -2160,7 +2160,8 @@ function expensePaymentButton(exp){
   const label=exp.paid?'Đánh dấu chưa trả':'Đánh dấu đã trả';
   return `<button type="button" class="exp-check exp-pay-action ${exp.paid?'checked':''}" data-action="toggle-paid" data-id="${escapeHTML(exp.id)}" aria-label="${label}: ${escapeHTML(exp.name)}">${exp.paid?label:'Đã trả'}</button>`;
 }
-function expenseCardHTML(exp){
+function expenseCardHTML(exp, variant){
+  const lookup = variant === 'lookup';
   const cat = catById(exp.categoryId);
   const payment = expensePaymentMethodName(exp);
   return `<div class="expense-card ${exp.paid?'paid':''}" data-id="${exp.id}">
@@ -2172,7 +2173,9 @@ function expenseCardHTML(exp){
           <div class="exp-cat">${escapeHTML(cat.name)}</div>
         </div>
       </div>
-      ${expensePaymentButton(exp)}
+      ${lookup
+        ? `<button type="button" class="icon-btn paid-search-open" data-action="edit" data-id="${escapeHTML(exp.id)}" aria-label="Mở khoản ${escapeHTML(exp.name)}">${iconSVG('chevron-right',17)}</button>`
+        : expensePaymentButton(exp)}
     </div>
     <div class="exp-amount">${formatCurrency(exp.amount)}</div>
     <div class="exp-meta">
@@ -2181,10 +2184,10 @@ function expenseCardHTML(exp){
       </div>
       <div class="exp-meta-line"><span>${escapeHTML(payment)}</span></div>
     </div>
-    <div class="exp-actions">
+    ${lookup?'':`    <div class="exp-actions">
       <button class="btn btn-sm" data-action="edit" data-id="${exp.id}">${iconSVG('edit',13)} ${t('action.edit')}</button>
       <button class="btn btn-sm btn-danger" data-action="delete" data-id="${exp.id}">${iconSVG('trash-2',13)} ${t('action.delete')}</button>
-    </div>
+    </div>`}
   </div>`;
 }
 function expenseTableRowHTML(exp){
@@ -2336,7 +2339,7 @@ function renderPaidExpenseSearch(resetPage){
       (terms.length?'Không tìm thấy khoản đã trả phù hợp.':'Chưa có khoản nào đã trả.')+'</p>';
     return;
   }
-  results.innerHTML = '<div class="card-grid">'+matches.slice(0,paidSearchLimit).map(expenseCardHTML).join('')+'</div>'
+  results.innerHTML = '<div class="card-grid">'+matches.slice(0,paidSearchLimit).map(exp=>expenseCardHTML(exp,'lookup')).join('')+'</div>'
     +(matches.length>paidSearchLimit?'<div style="text-align:center;margin-top:12px"><button type="button" class="btn" data-action="load-more">Xem thêm</button></div>':'');
   bindCardEvents(results);
   results.querySelector('[data-action="load-more"]')?.addEventListener('click',()=>{
@@ -2346,6 +2349,11 @@ function renderPaidExpenseSearch(resetPage){
 }
 const paidExpenseSearch = document.getElementById('paidExpenseSearch');
 paidExpenseSearch.addEventListener('input',()=>renderPaidExpenseSearch(true));
+paidExpenseSearch.addEventListener('keydown',event=>{
+  if(event.isComposing || !['Enter','Escape'].includes(event.key)) return;
+  event.preventDefault();
+  paidExpenseSearch.blur();
+});
 
 function bindCardEvents(root){
   root.querySelectorAll('[data-action="edit"]').forEach(b=>b.addEventListener('click',()=>openExpenseDrawer(b.dataset.id)));
@@ -5179,10 +5187,7 @@ window.renderMenuPage=function(){
       +act('editNameBtn','Đổi tên hiển thị')+act('passwordManageBtn','Mật khẩu đăng nhập')+'</div>'
     +'<div class="qm-g">'+act('signOutBtn','Đăng xuất',true)+'</div>'
     +((nm||em)?'<div class="qm-profile qm-g">'+(nm?'<strong>'+escapeHTML(nm)+'</strong>':'')+(em?'<small>'+escapeHTML(em)+'</small>':'')+'</div>':'');
-  el.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>{
-    switchView(r.dataset.go);
-    if(r.dataset.go==='paid-search') paidExpenseSearch.focus({preventScroll:true});
-  });
+  el.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>switchView(r.dataset.go));
   el.querySelectorAll('[data-act]').forEach(r=>r.onclick=()=>{ const b=document.getElementById(r.dataset.act); if(b) b.click(); });
   el.querySelector('#qmTheme').onclick=async()=>{ await setTheme(STATE.settings.theme==='dark'?'light':'dark'); window.renderMenuPage(); el.querySelector('#qmTheme').focus({preventScroll:true}); };
 };
@@ -5192,7 +5197,7 @@ if('serviceWorker' in navigator && location.protocol==='https:'){
 }
 </script>
 <script src="./envelopes.js?v=106"></script>
-<link rel="stylesheet" href="./layout.css?v=107">
+<link rel="stylesheet" href="./layout.css?v=109">
 <script src="./layout.js?v=106"></script>
 <script src="./voice-expense.js?v=106"></script>
 <script src="./kpi.js?v=107"></script>
