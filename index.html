@@ -1174,6 +1174,14 @@ h1,h2,h3,h4,.hero-title,.hero-amount,.kpi-value,.panel-title,.topbar-title,.logo
            ============================================================ -->
       <section class="view" id="view-budget"></section>
       <section class="view" id="view-settle"></section>
+      <section class="view" id="view-paid-search">
+        <label class="search-box" for="paidExpenseSearch" style="display:flex;margin-bottom:12px">
+          <span data-icon="search" aria-hidden="true"></span>
+          <input type="search" id="paidExpenseSearch" aria-label="Tìm khoản đã trả"
+            placeholder="Tên khoản chi, danh mục hoặc ghi chú" autocomplete="off" style="min-width:0">
+        </label>
+        <div id="paidExpenseResults"></div>
+      </section>
       <section class="view" id="view-menu"></section>
       <section class="view" id="view-kpi"></section>
       <section class="view" id="view-settings">
@@ -1880,7 +1888,7 @@ const VIEW_TITLE_KEYS = {
   dashboard:'nav.dashboard', pending:'nav.pending',
   stats:'nav.stats', settings:'nav.settings', backup:'nav.backup'
 };
-const MENU_SUBVIEWS = ['kpi','envelopes','budget','settle','settings'];
+const MENU_SUBVIEWS = ['paid-search','kpi','envelopes','budget','settle','settings'];
 let pageSlideAnimations = [];
 let dashboardEntryMotion = true;
 function switchView(name,{keepSearchOpen=false,slideFrom}={}){
@@ -1906,7 +1914,7 @@ function switchView(name,{keepSearchOpen=false,slideFrom}={}){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById('view-'+name).classList.add('active');
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.getAttribute('data-view')===name));
-  const titles={kpi:'Theo dõi KPI',envelopes:'Sổ phong bì',settle:'Quyết toán',budget:'Hạn mức',menu:'Menu'};
+  const titles={'paid-search':'Tìm khoản đã trả',kpi:'Theo dõi KPI',envelopes:'Sổ phong bì',settle:'Quyết toán',budget:'Hạn mức',menu:'Menu'};
   document.getElementById('topbarTitle').textContent = titles[name] || t(VIEW_TITLE_KEYS[name]||'nav.dashboard');
   const menuBrand=document.querySelector('.topbar-menu-brand');
   menuBrand.hidden=name!=='menu';
@@ -1935,6 +1943,7 @@ function renderCurrentView(force){
   switch(STATE.ui.currentView){
     case 'dashboard': renderDashboard(); break;
     case 'pending': renderListView('pending', force); break;
+    case 'paid-search': renderPaidExpenseSearch(force); break;
     case 'envelopes': renderEnvelopeView(); break;
     case 'kpi': window.renderKpiPage(); break;
     case 'stats': renderStatistics(); break;
@@ -2309,6 +2318,34 @@ function renderListView(status, resetPage){
   const loadMoreBtn = section.querySelector('[data-action="load-more"]');
   if(loadMoreBtn) loadMoreBtn.addEventListener('click', ()=>{ listPageState[status] += PAGE_SIZE; renderListView(status); });
 }
+
+let paidSearchLimit = PAGE_SIZE;
+function renderPaidExpenseSearch(resetPage){
+  if(resetPage) paidSearchLimit = PAGE_SIZE;
+  const input = document.getElementById('paidExpenseSearch');
+  const results = document.getElementById('paidExpenseResults');
+  const terms = normalizeVietnamese(input.value).trim().split(/\s+/).filter(Boolean);
+  const matches = STATE.expenses.filter(exp=>{
+    if(!exp.paid) return false;
+    if(!terms.length) return true;
+    const text = normalizeVietnamese([exp.name,exp.notes,catById(exp.categoryId).name].join(' '));
+    return terms.every(term=>text.includes(term));
+  }).sort((a,b)=>(b.createdDate||'').localeCompare(a.createdDate||'') || expenseCreatedTime(b)-expenseCreatedTime(a));
+  if(!matches.length){
+    results.innerHTML = '<p class="mobile-expense-empty" role="status">'+
+      (terms.length?'Không tìm thấy khoản đã trả phù hợp.':'Chưa có khoản nào đã trả.')+'</p>';
+    return;
+  }
+  results.innerHTML = '<div class="card-grid">'+matches.slice(0,paidSearchLimit).map(expenseCardHTML).join('')+'</div>'
+    +(matches.length>paidSearchLimit?'<div style="text-align:center;margin-top:12px"><button type="button" class="btn" data-action="load-more">Xem thêm</button></div>':'');
+  bindCardEvents(results);
+  results.querySelector('[data-action="load-more"]')?.addEventListener('click',()=>{
+    paidSearchLimit += PAGE_SIZE;
+    renderPaidExpenseSearch(false);
+  });
+}
+const paidExpenseSearch = document.getElementById('paidExpenseSearch');
+paidExpenseSearch.addEventListener('input',()=>renderPaidExpenseSearch(true));
 
 function bindCardEvents(root){
   root.querySelectorAll('[data-action="edit"]').forEach(b=>b.addEventListener('click',()=>openExpenseDrawer(b.dataset.id)));
@@ -3690,6 +3727,10 @@ const globalSearchInput = document.getElementById('globalSearch');
 const headerSearchBox = document.getElementById('headerSearchBox');
 const headerSearchButton = document.getElementById('headerSearchBtn');
 function setHeaderSearchOpen(open){
+  if(open && STATE.ui.currentView==='paid-search'){
+    paidExpenseSearch.focus();
+    return;
+  }
   headerSearchBox.hidden=!open;
   headerSearchButton.setAttribute('aria-expanded',String(open));
   if(open){
@@ -3725,14 +3766,14 @@ document.addEventListener('keydown',(e)=>{
     e.preventDefault();
     const searchButton=document.getElementById('headerSearchBtn');
     if(searchButton.getAttribute('aria-expanded')!=='true') searchButton.click();
-    globalSearchInput.focus();
+    (STATE.ui.currentView==='paid-search'?paidExpenseSearch:globalSearchInput).focus();
     return;
   }
   if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){
     e.preventDefault();
     const searchButton=document.getElementById('headerSearchBtn');
     if(searchButton.getAttribute('aria-expanded')!=='true') searchButton.click();
-    globalSearchInput.focus();
+    (STATE.ui.currentView==='paid-search'?paidExpenseSearch:globalSearchInput).focus();
     return;
   }
   if(e.key==='Escape'){
@@ -3935,6 +3976,8 @@ window.onFirebaseAuthChange = async function(user){
     appShell.classList.add('hidden');
     authGate.classList.remove('hidden');
     appBooted=false;
+    paidExpenseSearch.value='';
+    document.getElementById('paidExpenseResults').replaceChildren();
     dataFromCache=false;
     setDataLoadState('loading');
     renderConnectionStatus();
@@ -5130,13 +5173,16 @@ window.renderMenuPage=function(){
     +(sub?'<small>'+sub+'</small>':'')+'<i class="qm-c" aria-hidden="true">›</i></button>';
   const act=(id,label,danger=false)=>'<button type="button" class="qm-r'+(danger?' qm-danger':'')+'" data-act="'+id+'"><span>'+label+'</span>'
     +(danger?'':'<i class="qm-c" aria-hidden="true">›</i>')+'</button>';
-  el.innerHTML='<h1 class="qm-page-title">Menu</h1><div class="qm-g">'+go('kpi','Theo dõi KPI')+go('envelopes','Sổ phong bì')+go('budget','Hạn mức')+go('settle','Quyết toán')+'</div>'
+  el.innerHTML='<h1 class="qm-page-title">Menu</h1><div class="qm-g">'+go('paid-search','Tìm khoản đã trả')+go('kpi','Theo dõi KPI')+go('envelopes','Sổ phong bì')+go('budget','Hạn mức')+go('settle','Quyết toán')+'</div>'
     +'<div class="qm-g">'+go('settings','Cài đặt','Danh mục, ví, sao lưu')+'</div>'
     +'<div class="qm-g"><button type="button" class="qm-r" id="qmTheme" role="switch" aria-checked="'+dark+'"><span>Chế độ tối</span><span class="qm-sw'+(dark?' on':'')+'" aria-hidden="true"></span></button>'
       +act('editNameBtn','Đổi tên hiển thị')+act('passwordManageBtn','Mật khẩu đăng nhập')+'</div>'
     +'<div class="qm-g">'+act('signOutBtn','Đăng xuất',true)+'</div>'
     +((nm||em)?'<div class="qm-profile qm-g">'+(nm?'<strong>'+escapeHTML(nm)+'</strong>':'')+(em?'<small>'+escapeHTML(em)+'</small>':'')+'</div>':'');
-  el.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>switchView(r.dataset.go));
+  el.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>{
+    switchView(r.dataset.go);
+    if(r.dataset.go==='paid-search') paidExpenseSearch.focus({preventScroll:true});
+  });
   el.querySelectorAll('[data-act]').forEach(r=>r.onclick=()=>{ const b=document.getElementById(r.dataset.act); if(b) b.click(); });
   el.querySelector('#qmTheme').onclick=async()=>{ await setTheme(STATE.settings.theme==='dark'?'light':'dark'); window.renderMenuPage(); el.querySelector('#qmTheme').focus({preventScroll:true}); };
 };

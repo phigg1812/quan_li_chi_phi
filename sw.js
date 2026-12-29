@@ -1,5 +1,5 @@
 /* Service worker của Sổ Theo Dõi: trang tải từ mạng trước (luôn có bản mới), có bản lưu đệm khi mất mạng. */
-const CACHE = 'sd-v107';
+const CACHE = 'sd-v108';
 const SHELL = ['./', './index.html', './manifest.json', './envelopes.js?v=106', './layout.css?v=107', './layout.js?v=106', './voice-expense.js?v=106', './kpi.js?v=107', './icon-192.png', './icon-512.png'];
 const LIBS = /cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|cdn\.sheetjs\.com|www\.gstatic\.com\/firebasejs/;
 
